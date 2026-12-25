@@ -1,8 +1,18 @@
 import { useState, type SubmitEvent } from 'react'
 import { encode } from '../lib/crypto.ts'
+import { passwordStrength } from '../lib/password-strength.ts'
 
 // Form kaybolunca klavye ve ekran okuyucu odağı yeni içeriğe taşınır.
 const focusOnMount = (element: HTMLElement | null) => element?.focus()
+
+// Linkin uygulamalarda ve sunucularda kesilmeyecek uzunlukta kalması için.
+const MAX_MESSAGE_LENGTH = 2000
+
+const STRENGTH_LABELS = {
+  weak: 'Güvenli değil, daha uzun yaz',
+  medium: 'Orta, biraz daha uzat',
+  strong: 'Güvenli',
+}
 
 export default function CreateMessage() {
   const [message, setMessage] = useState('')
@@ -11,7 +21,9 @@ export default function CreateMessage() {
   const [failed, setFailed] = useState(false)
   const [link, setLink] = useState('')
 
-  const ready = message.trim() !== '' && password !== ''
+  const tooLong = message.length > MAX_MESSAGE_LENGTH
+  const strength = passwordStrength(password)
+  const ready = message.trim() !== '' && !tooLong && password !== ''
 
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault()
@@ -41,9 +53,15 @@ export default function CreateMessage() {
             id="message"
             placeholder="Mesajını buraya yaz"
             autoComplete="off"
+            aria-describedby="message-count"
+            aria-invalid={tooLong}
             value={message}
             onChange={(event) => setMessage(event.target.value)}
           />
+          <p className={tooLong ? 'count over' : 'count'} id="message-count">
+            {message.length} / {MAX_MESSAGE_LENGTH}
+            <span role="status">{tooLong && ' Mesaj çok uzun, biraz kısalt.'}</span>
+          </p>
         </div>
         <div>
           <label htmlFor="password">Şifre</label>
@@ -54,10 +72,18 @@ export default function CreateMessage() {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            aria-describedby="password-hint"
+            aria-describedby="password-strength password-hint"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
+          <div className={`strength ${password ? strength.level : 'empty'}`}>
+            <div className="strength-track" aria-hidden="true">
+              <div className="strength-fill" style={{ width: `${strength.percent}%` }} />
+            </div>
+            <p id="password-strength" role="status">
+              {password ? STRENGTH_LABELS[strength.level] : 'Uzun şifre daha güvenlidir'}
+            </p>
+          </div>
           <p className="hint" id="password-hint">
             Şifreyi karşı tarafa linkten ayrı bir yoldan ilet.
           </p>

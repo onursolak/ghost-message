@@ -10,6 +10,7 @@
   --disabled-bg: #e6e9e9;
   --disabled-ink: #5c6464;
   --error: #a8123a;
+  --warning: #8a5a00;
 }
 
 /* Temel */
@@ -215,6 +216,58 @@ textarea::placeholder {
   margin: 12px 0 24px;
   color: var(--muted);
   font-size: 16px;
+}
+
+.strength {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.strength.weak {
+  --level: var(--error);
+}
+
+.strength.medium {
+  --level: var(--warning);
+}
+
+.strength.strong {
+  --level: var(--turquoise-deep);
+}
+
+.strength-track {
+  height: 6px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--disabled-bg);
+}
+
+.strength-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level);
+  transition:
+    width 0.3s,
+    background 0.3s;
+}
+
+.strength p {
+  color: var(--level);
+}
+
+.strength.empty p {
+  color: var(--muted);
+}
+
+.count {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.count.over {
+  color: var(--error);
 }
 
 /* Link sonucu ve mesaj açma */

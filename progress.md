@@ -8,7 +8,7 @@ Kullanıcı bir mesaj yazar ve bir şifre belirler. Mesaj şifrelenip linkin iç
 
 ## Değişmez kurallar
 
-1. **`encode` ve `decode` fonksiyonlarını yazma.** Bu kodu proje sahibi kendisi yazacak. Yalnızca aşağıdaki taslağı oluştur; kripto kodu, örnek çözüm veya kripto kütüphanesi ekleme.
+1. **AES kodu `src/lib/aes.ts` içindedir**, sayfalar yalnızca `src/lib/crypto.ts` içindeki `encode` ve `decode` fonksiyonlarını çağırır. AES-256-GCM ve Web Crypto kullanır, kripto kütüphanesi ekleme. Formatı değiştirmek eski linkleri bozar.
 2. **Mesajı ve şifreyi hiçbir yere kaydetme.** Backend, veritabanı, `localStorage`, `sessionStorage`, cookie, analytics ve `console.log` yok. İkisi de yalnızca React state'inde durur; şifre URL'ye asla yazılmaz.
 3. **Mesajı düz metin olarak göster.** `dangerouslySetInnerHTML` kullanma.
 4. Arayüz dili Türkçe.
@@ -17,7 +17,7 @@ Kullanıcı bir mesaj yazar ve bir şifre belirler. Mesaj şifrelenip linkin iç
 
 ## Mevcut durum
 
-- Vite 8, React 19, TypeScript 6 ve React Compiler kurulu. Arayüz tamamlandı, `encode` ve `decode` boş taslak.
+- Vite 8, React 19, TypeScript 6 ve React Compiler kurulu. Arayüz tamamlandı, `encode` ve `decode` yazıldı.
 - `react-router` kurulu, test altyapısı yok.
 - Seçilen tasarım: **A Buğu**. Stiller `src/index.css` dosyasında; örnek dosya (`design-options/`) silindi.
 
@@ -40,8 +40,9 @@ Kullanıcı bir mesaj yazar ve bir şifre belirler. Mesaj şifrelenip linkin iç
 - Başlık: "Mesajını yaz"
 - Solda geniş textarea (etiket "Mesajın", placeholder "Mesajını buraya yaz"), yanda şifre alanı (etiket "Şifre").
 - Şifre alanı `type="text"` ve `autocomplete="off"`: kullanıcı belirlediği şifreyi görebilmeli.
+- Şifre yazıldıkça dolan güvenlik barı: "Güvenli değil", "Orta", "Güvenli" (`src/lib/password-strength.ts`). 5 karakterde orta, 8 karakterde dolu ve güvenli; `12345678` ve `aaaaaaaa` gibi şifreler zayıf kalır. Yalnızca yönlendirir; alt veya üst uzunluk sınırı yoktur, butonu engellemez.
 - Şifrenin altında: "Şifreyi karşı tarafa linkten ayrı bir yoldan ilet."
-- **Mesajı oluştur** butonu, iki alan da dolana kadar pasif. Yalnızca boşluktan oluşan mesaj boş sayılır. Şifre kırpılmaz, olduğu gibi kullanılır.
+- **Mesajı oluştur** butonu, iki alan da dolana kadar pasif. Yalnızca boşluktan oluşan mesaj boş sayılır. Mesaj en fazla 2000 karakterdir: altında sayaç durur, aşılınca "Mesaj çok uzun, biraz kısalt." uyarısı çıkar ve buton pasif kalır. Yapıştırılan metin kesilmez. Şifre kırpılmaz, olduğu gibi kullanılır.
 - Şifre alanı odaktayken yazılmış mesaj hafifçe buğulanır.
 - Gönderince `encode(message, password)` çağrılır. Bu sırada buton pasiftir.
 - Başarılı olursa form yerine aynı sayfada sonuç gösterilir (ayrı route yok):
@@ -68,36 +69,13 @@ Link biçimi:
 
 "Bu sayfa bulunamadı" ve ana sayfaya dönen bir link.
 
-## `encode` ve `decode` taslağı
+## Şifreleme
 
-`src/lib/crypto.ts` dosyasını tam olarak şöyle oluştur ve içini doldurma:
-
-```ts
-/** Mesajı şifreler ve URL içinde güvenle taşınabilen bir metin döndürür. */
-export async function encode(message: string, password: string): Promise<string> {
-  // TODO: Proje sahibi yazacak.
-  void [message, password]
-  throw new Error('encode henüz yazılmadı')
-}
-
-/** Metni çözer ve mesajı döndürür. Şifre yanlışsa veya veri bozuksa hata fırlatır. */
-export async function decode(hash: string, password: string): Promise<string> {
-  // TODO: Proje sahibi yazacak.
-  void [hash, password]
-  throw new Error('decode henüz yazılmadı')
-}
-```
-
-`void` ve `throw` satırları yalnızca boş fonksiyonun `tsc` ve ESLint'ten geçmesi içindir. Fonksiyonlar yazılana kadar arayüzde hata mesajlarının görünmesi beklenen davranıştır.
-
-### Proje sahibi için notlar
-
-- SHA-256 tek yönlüdür, hash'ten mesaja dönülemez. Öneri: Web Crypto API ile AES-GCM, anahtar için PBKDF2 (SHA-256).
-- Her mesajda yeni rastgele salt ve IV üret, çıktıya şifreli metinle birlikte koy.
-- Çıktı için base64url kullan. Normal base64 içindeki `/`, `+` ve `=` URL'de sorun çıkarır.
-- AES-GCM yanlış şifrede kendiliğinden hata verir, bu da `decode` sözleşmesine uyar.
-- Koda gömülü sabit key tarayıcıda herkese görünür. Güvenlik kullanıcının şifresine dayanır.
-- Path içindeki hash, barındıran sunucunun loglarına düşebilir. `/view-message#hash` biçimi bunu önler, ama şu anki karar path biçimidir.
+- `src/lib/aes.ts`: AES-256-GCM. Anahtar, şifreden PBKDF2 (SHA-256, 600.000 tur) ile türetilir.
+- Çıktı: base64url(salt 16 bayt + şifreli metin + etiket 16 bayt). Mesaj, kısalıyorsa önce sıkıştırılır.
+- Her mesajda salt ve dolayısıyla anahtar yenidir; sabit IV bu yüzden güvenlidir ve linki kısaltır. Salt'ı sabitleme.
+- Uygulama anahtarı yoktur; tarayıcıda gizli kalamayacağı için kaldırıldı. Koruma tamamen kullanıcının şifresinden gelir.
+- Path içindeki şifreli metin, barındıran sunucunun loglarına düşebilir. `/view-message#hash` biçimi bunu önler, ama şu anki karar path biçimidir.
 - Web Crypto yalnızca HTTPS'te ve localhost'ta çalışır.
 
 ## Tasarım dili: Buğu
@@ -114,6 +92,7 @@ Sayfa beyaz, sakin ve ferah. Tek akılda kalıcı öğe, mesajın buğudan netle
 | `--field` | `#eef6f5` | Input, textarea ve link kutusu zemini |
 | `--disabled-bg` / `--disabled-ink` | `#e6e9e9` / `#5c6464` | Pasif buton |
 | `--error` | `#a8123a` | Hata metni |
+| `--warning` | `#8a5a00` | Orta güçte şifre |
 
 - Beyaz zeminde metin için `--turquoise` kullanma, kontrastı yetersiz. `--turquoise-deep` kullan.
 - **Yazı tipi:** Figtree 400, 500, 600. Google'a istek gitmemesi için `@fontsource-variable/figtree` paketiyle projeden sun.
@@ -130,7 +109,8 @@ src/
   main.tsx
   App.tsx                  route tanımları
   index.css                token'lar ve tüm stiller
-  lib/crypto.ts            boş encode ve decode
+  lib/aes.ts            aesEncode ve aesDecode
+  lib/crypto.ts            encode ve decode
   components/Layout.tsx    üst kısım ve Outlet
   pages/Home.tsx
   pages/CreateMessage.tsx

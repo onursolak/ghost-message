@@ -1,13 +1,9 @@
-/** Mesajı şifreler ve URL içinde güvenle taşınabilen bir metin döndürür. */
+import { aesDecode, aesEncode } from './aes.ts'
+
 export async function encode(message: string, password: string): Promise<string> {
-  // TODO: Proje sahibi yazacak.
-  void [message, password]
-  throw new Error('encode henüz yazılmadı')
+  return aesEncode(message, password)
 }
 
-/** Metni çözer ve mesajı döndürür. Şifre yanlışsa veya veri bozuksa hata fırlatır. */
 export async function decode(hash: string, password: string): Promise<string> {
-  // TODO: Proje sahibi yazacak.
-  void [hash, password]
-  throw new Error('decode henüz yazılmadı')
+  return aesDecode(hash, password)
 }
